@@ -1,5 +1,10 @@
 import * as fs from "fs";
 
+// Whitespace Squeezer: squeeze/trim blanks (space 0x20 and tab 0x09 only) per line.
+// Reads /input/<id>.in, writes /output/<id>.out, exits 0.
+// Blank = space or tab only (never \s, never Unicode spaces, never \v/\f/0xA0).
+// LF preserved exactly; leading/trailing blank runs of a line removed; internal
+// run -> one space; blank-only line -> empty line; empty input -> empty output.
 const indir = process.env.MAKEFUN_INPUT_DIR || "/input";
 const outdir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
 
@@ -17,13 +22,10 @@ let wi = 0;
 let atLineStart = true;
 let pendingBlank = false;
 
-const SP = 0x20; // space
-const TB = 0x09; // tab
+const SP = 0x20;
+const TB = 0x09;
 const LF = 0x0a;
 
-// Blank = space (0x20) or tab (0x09) ONLY. Not \s, not Unicode spaces, not \v/\f/0xA0.
-// LF preserved exactly. Leading/trailing blank runs of a line removed; internal run -> one space.
-// Line of blanks alone -> empty line (LFs already emitted). Empty input -> empty output.
 for (let i = 0; i < n; i++) {
   const c = input[i];
   if (c === LF) {
@@ -31,17 +33,20 @@ for (let i = 0; i < n; i++) {
     atLineStart = true;
     pendingBlank = false;
   } else if (c === SP || c === TB) {
-    if (!atLineStart) pendingBlank = true; // leading blanks skipped
+    // leading blanks (atLineStart) are dropped; otherwise remember one pending space
+    if (!atLineStart) {
+      pendingBlank = true;
+    }
   } else {
     if (pendingBlank) {
-      out[wi++] = SP; // internal run -> one space
+      out[wi++] = SP; // internal blank run -> one space
       pendingBlank = false;
     }
     out[wi++] = c;
     atLineStart = false;
   }
 }
-// trailing pending blank at EOF dropped (trailing blank of last line removed)
+// a trailing pending blank at EOF is dropped (trailing blank of last line removed)
 
 fs.mkdirSync(outdir, { recursive: true });
 fs.writeFileSync(`${outdir}/${base}.out`, out.subarray(0, wi));
